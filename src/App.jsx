@@ -1,37 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import AppToolbar from "./components/AppToolbar.jsx";
 import StopwatchControls from "./components/StopwatchControls.jsx";
-
-const UNIT_LENGTHS = {
-  hours: 3_600_000,
-  minutes: 60_000,
-  seconds: 1_000,
-};
-
-function getTimeParts(milliseconds, showHours) {
-  const totalSeconds = Math.floor(milliseconds / 1_000);
-  const hours = Math.floor(totalSeconds / 3_600);
-  const minutes = showHours
-    ? Math.floor((totalSeconds % 3_600) / 60)
-    : Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-
-  return showHours
-    ? [
-        { name: "hours", value: hours },
-        { name: "minutes", value: minutes },
-        { name: "seconds", value: seconds },
-      ]
-    : [
-        { name: "minutes", value: minutes },
-        { name: "seconds", value: seconds },
-      ];
-}
-
-function formatTimeParts(parts) {
-  return parts
-    .map(({ value }) => String(value).padStart(2, "0"))
-    .join(":");
-}
+import TimeDisplay from "./components/TimeDisplay.jsx";
+import useIntervalFlash from "./hooks/useIntervalFlash.js";
+import { TIME_UNIT_LENGTHS } from "./utils/time.js";
 
 function getCurrentTime(baseTime, startedAt, mode) {
   if (startedAt === null) {
@@ -51,34 +23,62 @@ function App() {
   const [mode, setMode] = useState("stopwatch");
   const [selectedUnit, setSelectedUnit] = useState("seconds");
   const [isSelectionActive, setIsSelectionActive] = useState(false);
+  const [intervalMs, setIntervalMs] = useState(null);
+  const [isIntervalEditorOpen, setIsIntervalEditorOpen] = useState(false);
+  const [resetToken, setResetToken] = useState(0);
+  const [alignmentToken, setAlignmentToken] = useState(0);
+  const [theme, setTheme] = useState(() =>
+    window.matchMedia &&
+    window.matchMedia("(prefers-color-scheme: light)").matches
+      ? "light"
+      : "dark",
+  );
   const timeRef = useRef(0);
   const startedAtRef = useRef(null);
+  const intervalResumeRef = useRef(false);
+  const intervalAlignmentTimeRef = useRef(0);
+  const intervalFlashId = useIntervalFlash({
+    alignmentTimeRef: intervalAlignmentTimeRef,
+    alignmentToken,
+    intervalMs,
+    isRunning,
+    resetToken,
+  });
 
-  const toggleStopwatch = useCallback(() => {
-    if (isRunning) {
-      const currentTime = getCurrentTime(
-        timeRef.current,
-        startedAtRef.current,
-        mode,
-      );
-      timeRef.current = currentTime;
-      startedAtRef.current = null;
-      setTime(currentTime);
-      setIsRunning(false);
-      return;
-    }
-
+  const startStopwatch = useCallback(() => {
     startedAtRef.current = performance.now();
     setIsSelectionActive(false);
     setIsRunning(true);
-  }, [isRunning, mode]);
+  }, []);
+
+  const pauseStopwatch = useCallback(() => {
+    const currentTime = getCurrentTime(
+      timeRef.current,
+      startedAtRef.current,
+      mode,
+    );
+    timeRef.current = currentTime;
+    startedAtRef.current = null;
+    setTime(currentTime);
+    setIsRunning(false);
+  }, [mode]);
+
+  const toggleStopwatch = useCallback(() => {
+    if (isRunning) {
+      pauseStopwatch();
+    } else {
+      startStopwatch();
+    }
+  }, [isRunning, pauseStopwatch, startStopwatch]);
 
   const resetStopwatch = useCallback(() => {
     startedAtRef.current = null;
     timeRef.current = 0;
+    intervalAlignmentTimeRef.current = 0;
     setTime(0);
     setIsRunning(false);
     setIsSelectionActive(false);
+    setResetToken((current) => current + 1);
   }, []);
 
   const toggleHours = useCallback(() => {
@@ -113,19 +113,44 @@ function App() {
 
   const toggleMode = useCallback(() => {
     if (startedAtRef.current !== null) {
-      const currentTime = getCurrentTime(
-        timeRef.current,
-        startedAtRef.current,
-        mode,
-      );
-      timeRef.current = currentTime;
-      startedAtRef.current = null;
-      setTime(currentTime);
-      setIsRunning(false);
+      pauseStopwatch();
     }
 
     setMode((current) => (current === "timer" ? "stopwatch" : "timer"));
-  }, [mode]);
+  }, [pauseStopwatch]);
+
+  const closeIntervalEditor = useCallback(() => {
+    setIsIntervalEditorOpen(false);
+    const shouldResume = intervalResumeRef.current;
+    intervalResumeRef.current = false;
+    if (shouldResume) {
+      startStopwatch();
+    }
+  }, [startStopwatch]);
+
+  const toggleIntervalEditor = useCallback(() => {
+    if (isIntervalEditorOpen) {
+      closeIntervalEditor();
+      return;
+    }
+
+    intervalResumeRef.current = isRunning;
+    if (isRunning) {
+      pauseStopwatch();
+    }
+    setIsIntervalEditorOpen(true);
+  }, [closeIntervalEditor, isIntervalEditorOpen, isRunning, pauseStopwatch]);
+
+  const confirmInterval = useCallback((value) => {
+    setIntervalMs(value > 0 ? value : null);
+    closeIntervalEditor();
+  }, [closeIntervalEditor]);
+
+  const cancelInterval = closeIntervalEditor;
+
+  const toggleTheme = useCallback(() => {
+    setTheme((current) => (current === "dark" ? "light" : "dark"));
+  }, []);
 
   const adjustTime = useCallback(
     (direction) => {
@@ -136,7 +161,7 @@ function App() {
       );
       const adjustedTime = Math.max(
         0,
-        currentTime + direction * UNIT_LENGTHS[selectedUnit],
+        currentTime + direction * TIME_UNIT_LENGTHS[selectedUnit],
       );
 
       timeRef.current = adjustedTime;
@@ -144,6 +169,10 @@ function App() {
       setTime(adjustedTime);
       setIsRunning(false);
       setIsSelectionActive(true);
+      if (mode === "stopwatch") {
+        intervalAlignmentTimeRef.current = adjustedTime;
+        setAlignmentToken((current) => current + 1);
+      }
     },
     [mode, selectedUnit],
   );
@@ -187,7 +216,15 @@ function App() {
         return;
       }
 
-      if (event.code === "Space" && !event.repeat) {
+      if (event.key.toLowerCase() === "i" && !event.repeat) {
+        event.preventDefault();
+        toggleIntervalEditor();
+      } else if (isIntervalEditorOpen && event.key === "Escape") {
+        event.preventDefault();
+        cancelInterval();
+      } else if (isIntervalEditorOpen) {
+        return;
+      } else if (event.code === "Space" && !event.repeat) {
         event.preventDefault();
         toggleStopwatch();
       } else if (event.key.toLowerCase() === "r" && !event.repeat) {
@@ -220,57 +257,56 @@ function App() {
     adjustTime,
     moveSelection,
     resetStopwatch,
+    cancelInterval,
+    isIntervalEditorOpen,
     toggleHours,
+    toggleIntervalEditor,
     toggleMode,
     toggleStopwatch,
   ]);
 
-  const timeParts = getTimeParts(time, showHours);
-  const formattedTime = formatTimeParts(timeParts);
   const timeDescription =
     mode === "timer" ? "Time remaining" : "Elapsed time";
 
   return (
-    <main className="stopwatch">
-      <output
-        className="stopwatch__time"
-        aria-label={
-          isSelectionActive
-            ? `${timeDescription} ${formattedTime}. ${selectedUnit} selected.`
-            : `${timeDescription} ${formattedTime}.`
-        }
-      >
-        {timeParts.map(({ name, value }, index) => (
-          <span className="stopwatch__part" key={name}>
-            {index > 0 && (
-              <span aria-hidden="true" className="stopwatch__separator">
-                :
-              </span>
-            )}
-            <span
-              className={`stopwatch__unit${
-                isSelectionActive && selectedUnit === name
-                  ? " stopwatch__unit--selected"
-                  : ""
-              }`}
-            >
-              {String(value).padStart(2, "0")}
-            </span>
-          </span>
-        ))}
-      </output>
-      <StopwatchControls
-        isRunning={isRunning}
-        mode={mode}
-        onAdjustTime={adjustTime}
-        onMoveSelection={moveSelection}
-        onReset={resetStopwatch}
-        onToggleHours={toggleHours}
-        onToggleMode={toggleMode}
-        onToggleStopwatch={toggleStopwatch}
-        showHours={showHours}
-      />
-    </main>
+    <div className={`app app--${theme}`}>
+      <main className="stopwatch">
+        <AppToolbar
+          intervalMs={intervalMs}
+          isIntervalEditorOpen={isIntervalEditorOpen}
+          onCancelInterval={cancelInterval}
+          onConfirmInterval={confirmInterval}
+          onToggleIntervalEditor={toggleIntervalEditor}
+          onToggleTheme={toggleTheme}
+          theme={theme}
+        />
+        <TimeDisplay
+          isSelectionActive={isSelectionActive}
+          milliseconds={time}
+          selectedUnit={selectedUnit}
+          showHours={showHours}
+          timeDescription={timeDescription}
+        />
+        <StopwatchControls
+          isRunning={isRunning}
+          mode={mode}
+          onAdjustTime={adjustTime}
+          onMoveSelection={moveSelection}
+          onReset={resetStopwatch}
+          onToggleHours={toggleHours}
+          onToggleMode={toggleMode}
+          onToggleStopwatch={toggleStopwatch}
+          showHours={showHours}
+        />
+        {intervalFlashId > 0 && (
+          <div
+            aria-hidden="true"
+            className="stopwatch__interval-flash"
+            key={intervalFlashId}
+          />
+        )}
+      </main>
+    </div>
   );
 }
 

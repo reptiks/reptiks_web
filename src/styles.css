@@ -1,5 +1,5 @@
 :root {
-  color-scheme: dark light;
+  color-scheme: dark;
   --background: #000;
   --foreground: #fff;
   --control-color: #888;
@@ -14,6 +14,26 @@
   color: var(--foreground);
 }
 
+.app {
+  min-height: 100vh;
+  background: var(--background);
+  color: var(--foreground);
+}
+
+.app--dark {
+  color-scheme: dark;
+  --background: #000;
+  --foreground: #fff;
+  --control-color: #888;
+}
+
+.app--light {
+  color-scheme: light;
+  --background: #fff;
+  --foreground: #000;
+  --control-color: #767676;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -22,6 +42,7 @@ body {
   min-width: 320px;
   min-height: 100vh;
   margin: 0;
+  background: var(--background);
 }
 
 button {
@@ -60,6 +81,82 @@ button {
   gap: 2rem;
   padding: 2rem 1rem;
   text-align: center;
+}
+
+.stopwatch__topbar {
+  position: fixed;
+  z-index: 15;
+  top: 0.75rem;
+  right: 0.75rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.35rem;
+  color: var(--control-color);
+}
+
+.stopwatch__interval-control {
+  position: relative;
+  display: grid;
+  justify-items: center;
+}
+
+.stopwatch__topbar-button {
+  min-height: 1.8rem;
+  padding: 0.3rem 0.45rem;
+  border: 1px solid currentColor;
+  border-radius: 0.25rem;
+  font-size: 0.68rem;
+}
+
+.stopwatch__theme-button {
+  width: 1.8rem;
+  padding: 0;
+  font-size: 0.9rem;
+}
+
+.stopwatch__interval-summary {
+  margin-top: 0.15rem;
+  font-size: 0.65rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.stopwatch__interval-editor {
+  position: absolute;
+  z-index: 16;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  display: grid;
+  width: min(15rem, calc(100vw - 1.5rem));
+  justify-items: center;
+  gap: 0.5rem;
+  padding: 0.8rem;
+  border: 1px solid var(--control-color);
+  border-radius: 0.4rem;
+  background: var(--background);
+  color: var(--control-color);
+  text-align: center;
+  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 25%);
+}
+
+.stopwatch__interval-editor:focus {
+  outline: none;
+}
+
+.stopwatch__interval-editor h2 {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+.stopwatch__interval-editor .stopwatch__time {
+  width: auto;
+  color: var(--foreground);
+  font-size: clamp(2rem, 7vw, 2.75rem);
+}
+
+.stopwatch__interval-editor p {
+  margin: 0;
+  font-size: 0.62rem;
 }
 
 .stopwatch h1 {
@@ -181,14 +278,29 @@ button {
   white-space: nowrap;
 }
 
-@media (prefers-color-scheme: light) {
-  :root {
-    color-scheme: light;
-    --background: #fff;
-    --foreground: #000;
-    --control-color: #767676;
-    background: var(--background);
-    color: var(--foreground);
+.stopwatch__interval-flash {
+  position: fixed;
+  z-index: 20;
+  inset: 0;
+  pointer-events: none;
+  animation: interval-screen-flash 0.45s ease-out both;
+}
+
+.app--dark .stopwatch__interval-flash {
+  background: #fff;
+}
+
+.app--light .stopwatch__interval-flash {
+  background: #000;
+}
+
+@keyframes interval-screen-flash {
+  from {
+    opacity: 0.85;
+  }
+
+  to {
+    opacity: 0;
   }
 }
 

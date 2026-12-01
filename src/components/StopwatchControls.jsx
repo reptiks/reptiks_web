@@ -1,4 +1,5 @@
 import Button from "./Button.jsx";
+import ArrowControls from "./ArrowControls.jsx";
 
 function ActionControl({
   buttonLabel,
@@ -35,42 +36,11 @@ function StopwatchControls({
 }) {
   return (
     <div className="stopwatch__controls">
-      <div
-        aria-label="Arrow key controls"
-        className="stopwatch__arrow-controls"
-        role="group"
-      >
-        <Button
-          aria-label="Add 1 to the selected unit (Up Arrow)"
-          className="stopwatch__arrow-button stopwatch__arrow-button--up"
-          onClick={() => onAdjustTime(1)}
-        >
-          ↑
-        </Button>
-        <Button
-          aria-label="Select previous unit (Left Arrow)"
-          className="stopwatch__arrow-button stopwatch__arrow-button--left"
-          disabled={isRunning}
-          onClick={() => onMoveSelection(-1)}
-        >
-          ←
-        </Button>
-        <Button
-          aria-label="Subtract 1 from the selected unit (Down Arrow)"
-          className="stopwatch__arrow-button stopwatch__arrow-button--down"
-          onClick={() => onAdjustTime(-1)}
-        >
-          ↓
-        </Button>
-        <Button
-          aria-label="Select next unit (Right Arrow)"
-          className="stopwatch__arrow-button stopwatch__arrow-button--right"
-          disabled={isRunning}
-          onClick={() => onMoveSelection(1)}
-        >
-          →
-        </Button>
-      </div>
+      <ArrowControls
+        disabled={isRunning}
+        onAdjustTime={onAdjustTime}
+        onMoveSelection={onMoveSelection}
+      />
       <div className="stopwatch__control-list">
         <ActionControl
           buttonLabel="Space"
