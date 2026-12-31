@@ -4,6 +4,11 @@ import StopwatchControls from "./components/StopwatchControls.jsx";
 import TimeDisplay from "./components/TimeDisplay.jsx";
 import useIntervalFlash from "./hooks/useIntervalFlash.js";
 import { TIME_UNIT_LENGTHS } from "./utils/time.js";
+import {
+  playIntervalSound,
+  playTimerCompleteSound,
+  prepareIntervalSound,
+} from "./utils/sound.js";
 
 function getCurrentTime(baseTime, startedAt, mode) {
   if (startedAt === null) {
@@ -24,12 +29,12 @@ function App() {
   const [selectedUnit, setSelectedUnit] = useState("seconds");
   const [isSelectionActive, setIsSelectionActive] = useState(false);
   const [intervalMs, setIntervalMs] = useState(null);
+  const [isMuted, setIsMuted] = useState(false);
   const [isIntervalEditorOpen, setIsIntervalEditorOpen] = useState(false);
   const [resetToken, setResetToken] = useState(0);
   const [alignmentToken, setAlignmentToken] = useState(0);
   const [theme, setTheme] = useState(() =>
-    window.matchMedia &&
-    window.matchMedia("(prefers-color-scheme: light)").matches
+    window.matchMedia?.("(prefers-color-scheme: light)")?.matches
       ? "light"
       : "dark",
   );
@@ -37,15 +42,27 @@ function App() {
   const startedAtRef = useRef(null);
   const intervalResumeRef = useRef(false);
   const intervalAlignmentTimeRef = useRef(0);
+  const handleInterval = useCallback(() => {
+    if (!isMuted) {
+      playIntervalSound();
+    }
+  }, [isMuted]);
+  const handleTimerComplete = useCallback(() => {
+    if (!isMuted) {
+      playTimerCompleteSound();
+    }
+  }, [isMuted]);
   const intervalFlashId = useIntervalFlash({
     alignmentTimeRef: intervalAlignmentTimeRef,
     alignmentToken,
     intervalMs,
     isRunning,
+    onInterval: handleInterval,
     resetToken,
   });
 
   const startStopwatch = useCallback(() => {
+    void prepareIntervalSound();
     startedAtRef.current = performance.now();
     setIsSelectionActive(false);
     setIsRunning(true);
@@ -152,8 +169,16 @@ function App() {
     setTheme((current) => (current === "dark" ? "light" : "dark"));
   }, []);
 
+  const toggleMute = useCallback(() => {
+    setIsMuted((current) => !current);
+  }, []);
+
   const adjustTime = useCallback(
     (direction) => {
+      if (isRunning) {
+        return;
+      }
+
       const currentTime = getCurrentTime(
         timeRef.current,
         startedAtRef.current,
@@ -174,7 +199,7 @@ function App() {
         setAlignmentToken((current) => current + 1);
       }
     },
-    [mode, selectedUnit],
+    [isRunning, mode, selectedUnit],
   );
 
   useEffect(() => {
@@ -198,11 +223,12 @@ function App() {
         timeRef.current = 0;
         startedAtRef.current = null;
         setIsRunning(false);
+        handleTimerComplete();
       }
     }, 20);
 
     return () => window.clearInterval(intervalId);
-  }, [isRunning, mode]);
+  }, [handleTimerComplete, isRunning, mode]);
 
   useEffect(() => {
     function handleKeyDown(event) {
@@ -219,6 +245,9 @@ function App() {
       if (event.key.toLowerCase() === "i" && !event.repeat) {
         event.preventDefault();
         toggleIntervalEditor();
+      } else if (event.key.toLowerCase() === "m" && !event.repeat) {
+        event.preventDefault();
+        toggleMute();
       } else if (isIntervalEditorOpen && event.key === "Escape") {
         event.preventDefault();
         cancelInterval();
@@ -261,6 +290,7 @@ function App() {
     isIntervalEditorOpen,
     toggleHours,
     toggleIntervalEditor,
+    toggleMute,
     toggleMode,
     toggleStopwatch,
   ]);
@@ -274,9 +304,11 @@ function App() {
         <AppToolbar
           intervalMs={intervalMs}
           isIntervalEditorOpen={isIntervalEditorOpen}
+          isMuted={isMuted}
           onCancelInterval={cancelInterval}
           onConfirmInterval={confirmInterval}
           onToggleIntervalEditor={toggleIntervalEditor}
+          onToggleMute={toggleMute}
           onToggleTheme={toggleTheme}
           theme={theme}
         />

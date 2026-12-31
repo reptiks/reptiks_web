@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
+const doNothing = () => {};
+
 function getActiveTime(accumulatedTime, startedAt) {
   return startedAt === null
     ? accumulatedTime
@@ -11,6 +13,7 @@ function useIntervalFlash({
   alignmentToken,
   intervalMs,
   isRunning,
+  onInterval = doNothing,
   resetToken,
 }) {
   const [flashId, setFlashId] = useState(0);
@@ -84,10 +87,11 @@ function useIntervalFlash({
         ) + 1;
       nextIntervalAtRef.current += elapsedIntervals * intervalMs;
       setFlashId((current) => current + 1);
+      onInterval();
     }, 50);
 
     return () => window.clearInterval(intervalId);
-  }, [intervalMs, isRunning]);
+  }, [intervalMs, isRunning, onInterval]);
 
   return flashId;
 }

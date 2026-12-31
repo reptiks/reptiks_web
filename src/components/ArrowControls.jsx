@@ -7,14 +7,12 @@ function ArrowControls({
   onMoveSelection,
 }) {
   return (
-    <div
-      aria-label={label}
-      className="stopwatch__arrow-controls"
-      role="group"
-    >
+    <fieldset className="stopwatch__arrow-controls">
+      <legend className="stopwatch__visually-hidden">{label}</legend>
       <Button
         aria-label="Add 1 to the selected unit (Up Arrow)"
         className="stopwatch__arrow-button stopwatch__arrow-button--up"
+        disabled={disabled}
         onClick={() => onAdjustTime(1)}
       >
         ↑
@@ -30,6 +28,7 @@ function ArrowControls({
       <Button
         aria-label="Subtract 1 from the selected unit (Down Arrow)"
         className="stopwatch__arrow-button stopwatch__arrow-button--down"
+        disabled={disabled}
         onClick={() => onAdjustTime(-1)}
       >
         ↓
@@ -42,7 +41,7 @@ function ArrowControls({
       >
         →
       </Button>
-    </div>
+    </fieldset>
   );
 }
 

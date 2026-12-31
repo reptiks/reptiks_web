@@ -6,9 +6,11 @@ import { formatTime } from "../utils/time.js";
 function AppToolbar({
   intervalMs,
   isIntervalEditorOpen,
+  isMuted,
   onCancelInterval,
   onConfirmInterval,
   onToggleIntervalEditor,
+  onToggleMute,
   onToggleTheme,
   theme,
 }) {
@@ -50,6 +52,15 @@ function AppToolbar({
           />
         )}
       </div>
+      <Button
+        aria-label={isMuted ? "Unmute interval sound" : "Mute interval sound"}
+        aria-pressed={isMuted}
+        className="stopwatch__topbar-button stopwatch__theme-button"
+        onClick={onToggleMute}
+        title="Mute - M"
+      >
+        {isMuted ? "🔇" : "🔊"}
+      </Button>
       <Button
         aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
         aria-pressed={theme === "light"}
